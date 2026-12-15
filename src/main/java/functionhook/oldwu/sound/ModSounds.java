@@ -62,6 +62,33 @@ public final class ModSounds {
 		LAOWU_2_1, LAOWU_2_2, LAOWU_2_3, LAOWU_2_4, LAOWU_2_5, LAOWU_2_6, LAOWU_2_7, LAOWU_2_8, LAOWU_2_9,
 		LAOWU_3_1, LAOWU_3_2, LAOWU_3_3, LAOWU_3_4, LAOWU_3_5
 	};
+
+	/**
+	 * 老吴牌手机专用音频：原音频经 350–3200 Hz 带通、8 位量化与 8 kHz 单声道低保证重制，
+	 * 并由播放逻辑以低于常规定义的音量播放，形成电话音/低保真听感。
+	 */
+	public static final SoundEvent[] LAOWU_PHONE_SERIES = {
+		registerSound("laowu_phone_1_1"), registerSound("laowu_phone_1_2"),
+		registerSound("laowu_phone_1_3"), registerSound("laowu_phone_1_4"),
+		registerSound("laowu_phone_1_5"), registerSound("laowu_phone_2_1"),
+		registerSound("laowu_phone_2_2"), registerSound("laowu_phone_2_3"),
+		registerSound("laowu_phone_2_4"), registerSound("laowu_phone_2_5"),
+		registerSound("laowu_phone_2_6"), registerSound("laowu_phone_2_7"),
+		registerSound("laowu_phone_2_8"), registerSound("laowu_phone_2_9"),
+		registerSound("laowu_phone_3_1"), registerSound("laowu_phone_3_2"),
+		registerSound("laowu_phone_3_3"), registerSound("laowu_phone_3_4"),
+		registerSound("laowu_phone_3_5")
+	};
+
+	/**
+	 * 各段电话音的实际时长（tick，按 OGG 时长向上取整），用于同步结束播放状态与附魔光效。
+	 */
+	public static final int[] LAOWU_PHONE_DURATION_TICKS = {
+		107, 108, 95, 96, 133,
+		46, 45, 43, 49, 64, 45, 38, 28, 23,
+		91, 109, 256, 91, 100
+	};
+
 	public static final SoundEvent[] HA_SERIES = {
 		HA_1, HA_2, HA_3, HA_4, HA_5, HA_6, HA_7, HA_8
 	};
