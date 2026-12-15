@@ -308,7 +308,7 @@ public class LaowuPhoneScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		int px = (this.width - PANEL_W) / 2;
 		int py = (this.height - PANEL_H) / 2;
 
@@ -359,7 +359,7 @@ public class LaowuPhoneScreen extends Screen {
 		graphics.centeredText(this.font, fit(this.status, PANEL_W - 28), this.width / 2,
 			py + PANEL_H - 17, this.statusColor);
 
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+		super.extractRenderState(graphics);
 	}
 
 	private String fit(String text, int maxWidth) {
