@@ -23,6 +23,10 @@ public final class CatPartners {
 	public static final EntityDataAccessor<Integer> MAODIE_NORMAL_FIRE_COOLDOWN = SynchedEntityData.defineId(Cat.class, EntityDataSerializers.INT);
 	public static final EntityDataAccessor<Integer> GROOMING_TIMER = SynchedEntityData.defineId(Cat.class, EntityDataSerializers.INT);
 	public static final EntityDataAccessor<Integer> BATTLE_PEACE_TIMER = SynchedEntityData.defineId(Cat.class, EntityDataSerializers.INT);
+	/** 是否正处在“老吴牌手机”拱火引发的猫-猫冲突中（对峙/战斗/战斗回血期间保持，用于豁免“双方驯服自动解除”）。 */
+	public static final EntityDataAccessor<Boolean> PHONE_INCITED = SynchedEntityData.defineId(Cat.class, EntityDataSerializers.BOOLEAN);
+	/** 手机拱火后的强制对峙剩余 tick；只在 PAIRING 期间有效。 */
+	public static final EntityDataAccessor<Integer> PHONE_STANDOFF_TIMER = SynchedEntityData.defineId(Cat.class, EntityDataSerializers.INT);
 	/** 正对镜子愤怒的剩余时间（tick）；>0 表示猫正在对镜子进入 angry 状态。 */
 	public static final EntityDataAccessor<Integer> MIRROR_TICKS = SynchedEntityData.defineId(Cat.class, EntityDataSerializers.INT);
 	/** 好猫值（0~100），-1 表示尚未分配。 */
@@ -190,6 +194,14 @@ public final class CatPartners {
 	public static int getBattlePeaceTimer(Cat cat) {return cat.getEntityData().get(BATTLE_PEACE_TIMER);}
 
 	public static void setBattlePeaceTimer(Cat cat, int value) { cat.getEntityData().set(BATTLE_PEACE_TIMER, value);}
+
+	public static boolean isPhoneIncited(Cat cat) { return cat.getEntityData().get(PHONE_INCITED); }
+
+	public static void setPhoneIncited(Cat cat, boolean value) { cat.getEntityData().set(PHONE_INCITED, value); }
+
+	public static int getPhoneStandoffTimer(Cat cat) { return cat.getEntityData().get(PHONE_STANDOFF_TIMER); }
+
+	public static void setPhoneStandoffTimer(Cat cat, int value) { cat.getEntityData().set(PHONE_STANDOFF_TIMER, value); }
 
 	public static int getMirrorTicks(Cat cat) {return cat.getEntityData().get(MIRROR_TICKS);}
 

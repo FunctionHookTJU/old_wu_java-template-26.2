@@ -90,6 +90,8 @@ public abstract class CatMixin implements AiGoalsHolder {
 		entityData.define(CatPartners.MAODIE_NORMAL_FIRE_COOLDOWN, 0);
 		entityData.define(CatPartners.GROOMING_TIMER, 0);
 		entityData.define(CatPartners.BATTLE_PEACE_TIMER, 0);
+		entityData.define(CatPartners.PHONE_INCITED, false);
+		entityData.define(CatPartners.PHONE_STANDOFF_TIMER, 0);
 		entityData.define(CatPartners.MIRROR_TICKS, 0);
 		entityData.define(CatPartners.GOOD_VALUE, GoodCatLogic.UNASSIGNED);
 		entityData.define(CatPartners.HITGROUND_TIMER, 0);

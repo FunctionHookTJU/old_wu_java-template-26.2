@@ -33,6 +33,7 @@ public final class ModItems {
 	public static final ResourceKey<Item> CATFOOD2_KEY = ResourceKey.create(Registries.ITEM, Old_Wu_java.id("catfood2"));
 	public static final ResourceKey<Item> CATFOOD3_KEY = ResourceKey.create(Registries.ITEM, Old_Wu_java.id("catfood3"));
 	public static final ResourceKey<Item> CATFOOD_CREATE_KEY = ResourceKey.create(Registries.ITEM, Old_Wu_java.id("catfood_create"));
+	public static final ResourceKey<Item> LAOWU_PHONE_KEY = ResourceKey.create(Registries.ITEM, Old_Wu_java.id("laowu_phone"));
 
 	public static final Item PAPER_ROLL = register(PAPER_ROLL_KEY, PaperRollItem::new, new Item.Properties().stacksTo(67));
 	public static final Item DAGOUJIAO = register(DAGOUJIAO_KEY, Item::new, new Item.Properties().stacksTo(64));
@@ -111,6 +112,17 @@ public final class ModItems {
 			)))
 	);
 
+	public static final Item LAOWU_PHONE = register(
+		LAOWU_PHONE_KEY,
+		LaowuPhoneItem::new,
+		new Item.Properties()
+			.stacksTo(1)
+			.component(DataComponents.LORE, new ItemLore(List.of(
+				Component.literal("老吴牌手机"),
+				Component.literal("右键打开：选择老吴音频拱火，或自定义猫的属性")
+			)))
+	);
+
 	// 模组专属创造模式标签页
 	public static final ResourceKey<CreativeModeTab> MOD_TAB_KEY = ResourceKey.create(Registries.CREATIVE_MODE_TAB, Old_Wu_java.id("old_wu"));
 
@@ -129,6 +141,7 @@ public final class ModItems {
 				output.accept(CATFOOD2);
 				output.accept(CATFOOD3);
 				output.accept(CATFOOD_CREATE);
+				output.accept(LAOWU_PHONE);
 				output.accept(ModBlocks.MIRROR);
 			})
 			.build()

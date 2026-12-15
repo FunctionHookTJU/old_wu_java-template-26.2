@@ -42,6 +42,10 @@ public final class CatMatingLogic {
 	private static final double GRAPPLE_DISTANCE_SQR = 0.5;
 	private static final double GRAPPLE_TAIL_OFFSET = 0.55;
 	private static final int PAIRING_DELAY_TICKS = 100;
+	/** 手机拱火后的对峙时长：与原版配对对峙相同（5 秒）。 */
+	private static final int PHONE_STANDOFF_TICKS = PAIRING_DELAY_TICKS;
+	/** 老吴牌手机能“听到”音频的猫的半径（格）。 */
+	private static final double PHONE_RANGE = 16.0;
 	private static final double MINECART_RANGE = 16.0;
 	private static final double MINECART_CONTACT_DISTANCE_SQR = 1.0;
 	private static final int FLAT_DURATION_TICKS = 300;
@@ -116,6 +120,8 @@ public final class CatMatingLogic {
 		if (hitCooldown > 0) {
 			CatPartners.setHitgroundCooldown(cat, hitCooldown - 1);
 		}
+
+		normalizePhoneState(cat);
 
 		if (!isMaodie(cat)) {
 			// 不再是被命名为 "maodie" 的猫时，清理残留的 Boss 血条，并恢复被暂存的原版 AI 目标
@@ -216,6 +222,12 @@ public final class CatMatingLogic {
 			return;
 		}
 
+		// 手机引发的单猫对峙：没有 partner，不参加任何配对；计时结束后原地恢复 COMMON。
+		if (CatPartners.getPhoneStandoffTimer(cat) > 0 && CatPartners.getPartner(cat).isEmpty()) {
+			phoneSoloTick(cat);
+			return;
+		}
+
 		Optional<UUID> partnerId = CatPartners.getPartner(cat);
 		if (partnerId.isPresent()) {
 			// 范围内出现 maodie 时，猫停止互相配对，转而以撼地掌战斗 maodie
@@ -231,7 +243,8 @@ public final class CatMatingLogic {
 			}
 
 			// 配对战斗过程中：若双方都已驯服，则自动解除配对（驯服猫不再互相配对/战斗）
-			if (partner instanceof Cat other && cat.isTame() && other.isTame()) {
+			if (partner instanceof Cat other && cat.isTame() && other.isTame()
+					&& !CatPartners.isPhoneIncited(cat) && !CatPartners.isPhoneIncited(other)) {
 				breakPair(cat, other);
 				return;
 			}
@@ -242,6 +255,154 @@ public final class CatMatingLogic {
 			}
 		} else {
 			tryAngryNearby(level, cat);
+		}
+	}
+
+	/**
+	 * 把不可能残留的手机状态复位。例如水瓶等外部路径直接 setState(GROOMING)，
+	 * 不走 transitionTo，所以每 tick 开头检查一次状态组合是否仍然合法。
+	 */
+	private static void normalizePhoneState(Cat cat) {
+		CatState state = CatPartners.getState(cat);
+		if (CatPartners.getPhoneStandoffTimer(cat) > 0 && state != CatState.PAIRING) {
+			CatPartners.setPhoneStandoffTimer(cat, 0);
+		}
+		if (CatPartners.isPhoneIncited(cat)
+				&& state != CatState.PAIRING && state != CatState.BATTLE && state != CatState.RECOVERY) {
+			CatPartners.setPhoneIncited(cat, false);
+			CatPartners.setPhoneStandoffTimer(cat, 0);
+		}
+	}
+
+	private static void clearPhoneData(Cat cat) {
+		CatPartners.setPhoneIncited(cat, false);
+		CatPartners.setPhoneStandoffTimer(cat, 0);
+	}
+
+	/**
+	 * 老吴牌手机“拱火”。
+	 *
+	 * <p>在玩家 16 格内找空闲（COMMON、未配对、未和平、非 maodie）的猫：
+	 * <ul>
+	 *   <li>2 只及以上：选离玩家最近的两只，互相配对并进入手机强制对峙，{@link #PHONE_STANDOFF_TICKS} 后强制开战；</li>
+	 *   <li>恰好 1 只且是已驯服或绝世好猫：单独进入无 partner 的对峙，计时结束后回 COMMON；</li>
+	 *   <li>其它情况不改变任何猫。</li>
+	 * </ul>
+	 *
+	 * @return 被拱火的猫数量：0（无效）/1（单猫对峙）/2（双猫对峙）
+	 */
+	public static int provokeByPhone(ServerLevel level, Player player) {
+		AABB area = player.getBoundingBox().inflate(PHONE_RANGE);
+		List<Cat> candidates = level.getEntitiesOfClass(Cat.class, area, cat ->
+			cat.isAlive()
+				&& !cat.isRemoved()
+				&& cat.distanceToSqr(player) <= PHONE_RANGE * PHONE_RANGE
+				&& !isMaodie(cat)
+				&& CatPartners.getState(cat) == CatState.COMMON
+				&& !CatPartners.isPaired(cat)
+				&& !CatPartners.isPhoneIncited(cat)
+				&& CatPartners.getPhoneStandoffTimer(cat) <= 0
+				&& CatPartners.getBattlePeaceTimer(cat) <= 0
+		);
+		if (candidates.isEmpty()) {
+			return 0;
+		}
+
+		candidates.sort(Comparator.comparingDouble((Cat cat) -> cat.distanceToSqr(player)));
+		if (candidates.size() >= 2) {
+			startPhonePair(candidates.get(0), candidates.get(1));
+			return 2;
+		}
+
+		Cat single = candidates.get(0);
+		// 单猫只认“不会主动攻击玩家”的猫：已驯服或绝世好猫。
+		if (!single.isTame() && !GoodCatLogic.isPeerless(single)) {
+			return 0;
+		}
+		startPhoneSolo(single, player);
+		return 1;
+	}
+
+	private static void startPhonePair(Cat first, Cat second) {
+		CatPartners.setPartner(first, second.getUUID());
+		CatPartners.setPartner(second, first.getUUID());
+		CatPartners.setPhoneIncited(first, true);
+		CatPartners.setPhoneIncited(second, true);
+		CatPartners.setPhoneStandoffTimer(first, PHONE_STANDOFF_TICKS);
+		CatPartners.setPhoneStandoffTimer(second, PHONE_STANDOFF_TICKS);
+		CatPartners.setPairingTimer(first, 0);
+		CatPartners.setPairingTimer(second, 0);
+		transitionTo(first, CatState.PAIRING);
+		transitionTo(second, CatState.PAIRING);
+	}
+
+	private static void startPhoneSolo(Cat cat, Player player) {
+		CatPartners.setPartner(cat, null);
+		CatPartners.setPhoneIncited(cat, false);
+		CatPartners.setPhoneStandoffTimer(cat, PHONE_STANDOFF_TICKS);
+		transitionTo(cat, CatState.PAIRING);
+		cat.getNavigation().stop();
+		cat.getLookControl().setLookAt(player, 30.0F, 30.0F);
+	}
+
+	private static void phoneSoloTick(Cat cat) {
+		cat.getNavigation().stop();
+		int timer = CatPartners.getPhoneStandoffTimer(cat);
+		int next = timer - 1;
+		if (next <= 0) {
+			transitionTo(cat, CatState.COMMON);
+		} else {
+			CatPartners.setPhoneStandoffTimer(cat, next);
+		}
+	}
+
+	/**
+	 * 手机拱火的配对对峙：走近 → 面对面 → 倒计时只在贴近后走 → 到期强制开战。
+	 * 与普通配对不同，不掷 5% 概率，也不受“双方驯服就解除”的规则限制。
+	 */
+	private static void phonePairingTick(Cat cat, LivingEntity partner) {
+		if (!(partner instanceof Cat other)
+				|| !CatPartners.isPhoneIncited(other)
+				|| CatPartners.getState(other) != CatState.PAIRING) {
+			abortPhoneConfrontation(cat, partner);
+			return;
+		}
+
+		int timer = CatPartners.getPhoneStandoffTimer(cat);
+		if (timer <= 0) {
+			startBattle(cat, other);
+			return;
+		}
+
+		if (cat.distanceToSqr(other) > STOP_DISTANCE_SQR) {
+			cat.getNavigation().moveTo(other, 1.0);
+			return;
+		}
+
+		cat.getNavigation().stop();
+		cat.getLookControl().setLookAt(other, 30.0F, 30.0F);
+		int next = timer - 1;
+		CatPartners.setPhoneStandoffTimer(cat, next);
+		if (next <= 0) {
+			startBattle(cat, other);
+		}
+	}
+
+	private static void abortPhoneConfrontation(Cat cat, LivingEntity partner) {
+		clearPhoneData(cat);
+		CatPartners.setPartner(cat, null);
+		if (CatPartners.getState(cat) == CatState.PAIRING) {
+			transitionTo(cat, CatState.COMMON);
+		}
+		cat.getNavigation().stop();
+
+		if (partner instanceof Cat other
+				&& CatPartners.getState(other) == CatState.PAIRING
+				&& CatPartners.getPartner(other).map(uuid -> uuid.equals(cat.getUUID())).orElse(false)) {
+			clearPhoneData(other);
+			CatPartners.setPartner(other, null);
+			transitionTo(other, CatState.COMMON);
+			other.getNavigation().stop();
 		}
 	}
 
@@ -389,6 +550,11 @@ public final class CatMatingLogic {
 	 * @return 本 tick 是否已由"对镜注视"逻辑接管
 	 */
 	private static boolean tryMirrorAngry(Cat cat) {
+		// 手机拱火（配对或单猫）期间不被镜子截胡。
+		if (CatPartners.getPhoneStandoffTimer(cat) > 0 || CatPartners.isPhoneIncited(cat)) {
+			return false;
+		}
+
 		// 对镜配对的优先级低于对其他猫的配对：存在可配对目标时让出控制
 		if (findCandidate(cat).isPresent()) {
 			if (CatPartners.getMirrorTicks(cat) > 0) {
@@ -510,6 +676,8 @@ public final class CatMatingLogic {
 			new AABB(cat.blockPosition()).inflate(ATTRACT_RANGE),
 			candidate -> candidate != cat
 				&& !CatPartners.isPaired(candidate)
+				&& !CatPartners.isPhoneIncited(candidate)
+				&& CatPartners.getPhoneStandoffTimer(candidate) <= 0
 				&& !candidate.isOrderedToSit()
 				// 绝世好猫不会主动与其他绝世好猫配对/战斗
 				&& !(GoodCatLogic.isPeerless(cat) && GoodCatLogic.isPeerless(candidate))
@@ -555,6 +723,11 @@ public final class CatMatingLogic {
 	private static void pairingTick(Cat cat, LivingEntity partner) {
 		transitionTo(cat, CatState.PAIRING);
 
+		if (CatPartners.isPhoneIncited(cat) || CatPartners.getPhoneStandoffTimer(cat) > 0) {
+			phonePairingTick(cat, partner);
+			return;
+		}
+
 		int timer = CatPartners.getPairingTimer(cat);
 		if (timer > 0) {
 			CatPartners.setPairingTimer(cat, timer - 1);
@@ -599,6 +772,9 @@ public final class CatMatingLogic {
 		if (!(partner instanceof Cat other)) {
 			return;
 		}
+		// 对峙计时结束（或和平期打断）后不再保留倒计时；PHONE_INCITED 留给 BATTLE/RECOVERY 继续豁免驯服解除。
+		CatPartners.setPhoneStandoffTimer(cat, 0);
+		CatPartners.setPhoneStandoffTimer(other, 0);
 		if (CatPartners.getBattlePeaceTimer(cat) > 0
 				|| CatPartners.getBattlePeaceTimer(other) > 0) {
 			CatPartners.setPartner(cat, null);
@@ -806,6 +982,12 @@ public final class CatMatingLogic {
 	private static boolean transitionTo(Cat cat, CatState newState) {
 		if (CatPartners.getState(cat) != newState) {
 			CatPartners.setState(cat, newState);
+			if (newState != CatState.PAIRING) {
+				CatPartners.setPhoneStandoffTimer(cat, 0);
+			}
+			if (newState != CatState.PAIRING && newState != CatState.BATTLE && newState != CatState.RECOVERY) {
+				CatPartners.setPhoneIncited(cat, false);
+			}
 			CatAudio.playStateSound(cat, newState);
 			// 进入任何非 COMMON 状态都自动取消坐下（坐下分支在 tick 早期会拦截状态处理）。
 			if (newState != CatState.COMMON && cat.isOrderedToSit()) {
