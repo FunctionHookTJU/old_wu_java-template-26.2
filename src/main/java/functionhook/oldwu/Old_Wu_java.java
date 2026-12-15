@@ -17,10 +17,12 @@ import org.slf4j.LoggerFactory;
 import functionhook.oldwu.advancement.MaodieObservationTracker;
 import functionhook.oldwu.attribute.ModAttributes;
 import functionhook.oldwu.audio.CatAudio;
+import functionhook.oldwu.audio.PhoneAudioPlayback;
 import functionhook.oldwu.block.ModBlocks;
 import functionhook.oldwu.cat.CatMatingLogic;
 import functionhook.oldwu.cat.GoodCatLogic;
 import functionhook.oldwu.cat.MaodieLogic;
+import functionhook.oldwu.component.ModDataComponents;
 import functionhook.oldwu.effect.ModEffects;
 import functionhook.oldwu.entity.ModEntityTypes;
 import functionhook.oldwu.item.GounaiDrinkTracker;
@@ -45,12 +47,14 @@ public class Old_Wu_java implements ModInitializer {
 
 		ModParticles.init();
 		ModSounds.initialize();
+		ModDataComponents.initialize();
 		ModEntityTypes.init();
 		ModBlocks.initialize();
 		ModItems.initialize();
 		ModAttributes.initialize();
 		ModEffects.initialize();
 		PhoneNetworking.init();
+		PhoneAudioPlayback.init();
 		GounaiDrinkTracker.initialize();
 		MaodieObservationTracker.initialize();
 		registerEntityCleanup();

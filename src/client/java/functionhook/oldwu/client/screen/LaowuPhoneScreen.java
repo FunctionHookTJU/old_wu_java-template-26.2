@@ -26,8 +26,8 @@ import functionhook.oldwu.network.PhoneNetworking;
  * 界面只展示服务端发来的快照；所有实际修改都由服务端校验后执行并回发新快照。
  */
 public class LaowuPhoneScreen extends Screen {
-	private static final int FULL_W = 292;
-	private static final int FULL_H = 452;
+	/** 竖屏手机最大高度；宽度由 20:9 的纵横比实时计算。 */
+	private static final int PHONE_MAX_H = 266;
 
 	private static final int COLOR_BEZEL = 0xFF05070A;
 	private static final int COLOR_BODY = 0xFF2A2F38;
@@ -77,7 +77,6 @@ public class LaowuPhoneScreen extends Screen {
 
 	private String status = "正在读取附近的猫……";
 	private int statusColor = COLOR_MUTED;
-	private String musicStatus = "选择曲目后点击播放";
 
 	private EditBox nameBox;
 	private EditBox levelBox;
@@ -87,6 +86,9 @@ public class LaowuPhoneScreen extends Screen {
 	private Button saveButton;
 	private Button prevCatButton;
 	private Button nextCatButton;
+	private Button prevSongButton;
+	private Button playButton;
+	private Button nextSongButton;
 
 	public LaowuPhoneScreen() {
 		super(Component.literal("老吴牌手机"));
@@ -123,8 +125,6 @@ public class LaowuPhoneScreen extends Screen {
 			this.status = "正在读取附近的猫……";
 			this.statusColor = COLOR_MUTED;
 			PhoneClientNetworking.requestSnapshot();
-		} else if (newPage == AppPage.MUSIC) {
-			this.musicStatus = "选择曲目后点击播放";
 		}
 		resetAppWidgetReferences();
 		this.clearWidgets();
@@ -140,6 +140,9 @@ public class LaowuPhoneScreen extends Screen {
 		this.saveButton = null;
 		this.prevCatButton = null;
 		this.nextCatButton = null;
+		this.prevSongButton = null;
+		this.playButton = null;
+		this.nextSongButton = null;
 	}
 
 	// ------------------------------------------------------------------
@@ -147,7 +150,7 @@ public class LaowuPhoneScreen extends Screen {
 	// ------------------------------------------------------------------
 
 	private void buildHome() {
-		int iconSize = 58;
+		int iconSize = homeIconSize();
 		int iconY = homeIconY();
 		// 按钮只作为点击热区；外观由 extractRenderState 自己绘制成 App 图标。
 		this.addRenderableWidget(Button.builder(Component.empty(), button -> openPage(AppPage.MUSIC))
@@ -163,34 +166,34 @@ public class LaowuPhoneScreen extends Screen {
 	private void buildMusicApp() {
 		int x0 = contentX();
 		int w = contentW();
-		boolean compact = compact();
 		int buttonsY = musicButtonsY();
-		int buttonHeight = compact ? 20 : 24;
-		int sideWidth = compact ? 36 : 44;
-		int gap = compact ? 6 : 8;
+		int buttonHeight = 18;
+		int sideWidth = 16;
+		int gap = 1;
 		int playWidth = w - 2 * sideWidth - 2 * gap;
 		int headerY = appHeaderY();
 		int headerH = appHeaderHeight();
 
 		this.addRenderableWidget(Button.builder(Component.literal("<"), button -> openPage(AppPage.HOME))
-			.bounds(backButtonX(), headerY, 24, headerH).build());
-		this.addRenderableWidget(Button.builder(Component.literal("<"), button -> changeSong(-1))
+			.bounds(backButtonX(), headerY, 18, headerH).build());
+		this.prevSongButton = this.addRenderableWidget(Button.builder(Component.literal("<"), button -> changeSong(-1))
 			.bounds(x0, buttonsY, sideWidth, buttonHeight).build());
-		this.addRenderableWidget(Button.builder(Component.literal("播放并拱火"), button -> playSong())
+		this.playButton = this.addRenderableWidget(Button.builder(Component.literal("播放并拱火"), button -> playSong())
 			.bounds(x0 + sideWidth + gap, buttonsY, playWidth, buttonHeight).build());
-		this.addRenderableWidget(Button.builder(Component.literal(">"), button -> changeSong(1))
+		this.nextSongButton = this.addRenderableWidget(Button.builder(Component.literal(">"), button -> changeSong(1))
 			.bounds(x0 + w - sideWidth, buttonsY, sideWidth, buttonHeight).build());
 	}
 
 	private void changeSong(int delta) {
 		this.songIndex = Math.floorMod(this.songIndex + delta, SONG_IDS.length);
 		rememberedSongIndex = this.songIndex;
-		this.musicStatus = "已选择 " + SONG_IDS[this.songIndex] + "，点击播放即拱火";
 	}
 
 	private void playSong() {
+		if (PhoneClientNetworking.isPhoneAudioPlaying()) {
+			return;
+		}
 		PhoneClientNetworking.playSong(this.songIndex);
-		this.musicStatus = "正在播放 " + SONG_IDS[this.songIndex] + "……";
 	}
 
 	// ------------------------------------------------------------------
@@ -199,27 +202,24 @@ public class LaowuPhoneScreen extends Screen {
 
 	private void buildCatApp() {
 		int px = panelX();
-		int py = panelY();
-		boolean compact = compact();
 		int x0 = contentX();
 		int w = contentW();
 		int headerY = appHeaderY();
 		int headerH = appHeaderHeight();
 		int selectorY = catSelectorY();
-		int selectorH = compact ? 18 : 20;
-		int selectorButtonW = compact ? 22 : 24;
+		int selectorH = 16;
+		int selectorButtonW = 18;
 		int nameBoxY = catNameBoxY();
 		int statsBoxY = catStatsBoxY();
-		int fieldHeight = compact ? 16 : 18;
-		int levelWidth = compact ? 64 : 80;
-		int goodX = x0 + (compact ? 72 : 96);
-		int buttonH = compact ? 18 : 20;
+		int fieldHeight = 16;
+		int levelWidth = catLevelWidth();
+		int goodX = catGoodX();
+		int buttonH = 17;
 
 		this.addRenderableWidget(Button.builder(Component.literal("<"), button -> openPage(AppPage.HOME))
-			.bounds(backButtonX(), headerY, 24, headerH).build());
+			.bounds(backButtonX(), headerY, 18, headerH).build());
 		this.addRenderableWidget(Button.builder(Component.literal("刷新"), button -> refreshCats())
-			.bounds(px + phoneW() - (compact ? 14 : 18) - (compact ? 44 : 48), headerY,
-				compact ? 44 : 48, headerH).build());
+			.bounds(px + phoneW() - 10 - 26, headerY, 26, headerH).build());
 
 		this.prevCatButton = this.addRenderableWidget(Button.builder(Component.literal("<"), button -> changeCat(-1))
 			.bounds(x0, selectorY, selectorButtonW, selectorH).build());
@@ -328,6 +328,27 @@ public class LaowuPhoneScreen extends Screen {
 			this.tameButton.active = hasCat;
 			this.ownerButton.active = hasCat;
 		}
+		syncMusicWidgets();
+	}
+
+	private void syncMusicWidgets() {
+		boolean playing = PhoneClientNetworking.isPhoneAudioPlaying();
+		if (this.playButton != null) {
+			this.playButton.active = !playing;
+			String label = playing ? "播放中…" : (contentW() >= 88 ? "播放并拱火" : "播放");
+			this.playButton.setMessage(Component.literal(label));
+		}
+		if (this.prevSongButton != null) {
+			this.prevSongButton.active = !playing;
+		}
+		if (this.nextSongButton != null) {
+			this.nextSongButton.active = !playing;
+		}
+	}
+
+	/** 服务端广播播放状态后刷新音乐 App 的按钮。 */
+	public void onPlaybackState(PhoneNetworking.PlaybackPayload payload) {
+		syncMusicWidgets();
 	}
 
 	private Component tameLabel() {
@@ -338,7 +359,7 @@ public class LaowuPhoneScreen extends Screen {
 		String display = this.editingOwnerId.isEmpty()
 			? "无"
 			: (this.editingOwnerName.isEmpty() ? this.editingOwnerId : this.editingOwnerName);
-		return Component.literal("所属玩家：" + display);
+		return Component.literal(fit("所属玩家：" + display, contentW() - 8));
 	}
 
 	private void refreshCats() {
@@ -445,17 +466,12 @@ public class LaowuPhoneScreen extends Screen {
 		drawHomeIndicator(graphics);
 	}
 
-	/** 窗口太矮（例如 GUI 缩放 2 或 4 时逻辑高度只有 240~352）时使用紧凑竖屏布局。 */
-	private boolean compact() {
-		return this.height < 460;
-	}
-
 	private int phoneW() {
-		return compact() ? 236 : FULL_W;
+		return (int) Math.round(phoneH() * 9.0 / 20.0);
 	}
 
 	private int phoneH() {
-		return compact() ? Math.max(220, Math.min(344, this.height - 8)) : FULL_H;
+		return Math.min(PHONE_MAX_H, this.height - 8);
 	}
 
 	private int panelX() {
@@ -467,85 +483,101 @@ public class LaowuPhoneScreen extends Screen {
 	}
 
 	private int contentX() {
-		return panelX() + (compact() ? 16 : 22);
+		return panelX() + 12;
 	}
 
 	private int contentW() {
-		return phoneW() - 2 * (compact() ? 16 : 22);
+		return phoneW() - 24;
 	}
 
 	private int appHeaderY() {
-		return panelY() + (compact() ? 30 : 32);
+		return panelY() + 30;
 	}
 
 	private int appHeaderHeight() {
-		return compact() ? 16 : 18;
+		return 16;
 	}
 
 	private int backButtonX() {
-		return panelX() + (compact() ? 14 : 18);
+		return panelX() + 10;
 	}
 
 	private int appTitleX() {
-		return panelX() + (compact() ? 42 : 46);
+		return panelX() + 30;
 	}
 
 	private int appTitleY() {
-		return panelY() + (compact() ? 34 : 37);
+		return panelY() + 34;
 	}
 
 	private int homeIconY() {
-		return panelY() + (compact() ? 54 : 104);
+		return panelY() + 56;
 	}
 
 	private int homeIconGap() {
-		return compact() ? 20 : 38;
+		return 8;
+	}
+
+	private int homeIconSize() {
+		return Math.max(24, (contentW() - homeIconGap()) / 2);
 	}
 
 	private int homeIconX(int index) {
-		int iconSize = 58;
+		int iconSize = homeIconSize();
 		int total = iconSize * 2 + homeIconGap();
 		return panelX() + (phoneW() - total) / 2 + index * (iconSize + homeIconGap());
 	}
 
 	private int musicButtonsY() {
-		return panelY() + (compact() ? 158 : 232);
+		return panelY() + 158;
 	}
 
 	private int catSelectorY() {
-		return panelY() + (compact() ? 50 : 62);
+		return panelY() + 50;
+	}
+
+	private int catInfoY() {
+		return catSelectorY() + 19;
 	}
 
 	private int catNameLabelY() {
-		return panelY() + (compact() ? 72 : 106);
+		return catSelectorY() + 33;
 	}
 
 	private int catNameBoxY() {
-		return panelY() + (compact() ? 82 : 118);
+		return catSelectorY() + 42;
 	}
 
 	private int catStatsLabelY() {
-		return panelY() + (compact() ? 102 : 143);
+		return catSelectorY() + 62;
 	}
 
 	private int catStatsBoxY() {
-		return panelY() + (compact() ? 112 : 155);
+		return catSelectorY() + 71;
 	}
 
 	private int catTameY() {
-		return panelY() + (compact() ? 132 : 182);
+		return catSelectorY() + 91;
 	}
 
 	private int catOwnerY() {
-		return panelY() + (compact() ? 154 : 206);
+		return catSelectorY() + 111;
 	}
 
 	private int catSaveY() {
-		return panelY() + (compact() ? 176 : 230);
+		return catSelectorY() + 131;
 	}
 
 	private int catStatusY() {
-		return panelY() + (compact() ? 199 : 262);
+		return catSelectorY() + 152;
+	}
+
+	private int catLevelWidth() {
+		return (contentW() - 4) / 2;
+	}
+
+	private int catGoodX() {
+		return contentX() + catLevelWidth() + 4;
 	}
 
 	private void drawPhoneShell(GuiGraphicsExtractor graphics) {
@@ -557,153 +589,148 @@ public class LaowuPhoneScreen extends Screen {
 		int sy = py + 8;
 		int sw = width - 16;
 		int sh = height - 16;
+		int radius = Math.min(22, Math.max(12, width / 6));
 
 		// 外壳：深色描边 + 金属中框 + 圆角屏幕
-		fillRounded(graphics, px - 4, py - 4, width + 8, height + 8, 25, COLOR_BEZEL);
-		fillRounded(graphics, px, py, width, height, 22, COLOR_BODY);
-		fillRounded(graphics, px + 2, py + 2, width - 4, height - 4, 20, COLOR_BODY_EDGE);
-		fillRounded(graphics, sx, sy, sw, sh, 16, COLOR_WALLPAPER);
+		fillRounded(graphics, px - 4, py - 4, width + 8, height + 8, radius + 2, COLOR_BEZEL);
+		fillRounded(graphics, px, py, width, height, radius, COLOR_BODY);
+		fillRounded(graphics, px + 2, py + 2, width - 4, height - 4, Math.max(1, radius - 1), COLOR_BODY_EDGE);
+		fillRounded(graphics, sx, sy, sw, sh, Math.max(8, radius - 4), COLOR_WALLPAPER);
 
 		// 状态栏：左侧系统时间，中间灵动岛，右侧信号与电量
-		graphics.text(this.font, LocalTime.now().format(CLOCK_FORMAT), sx + 16, sy + 9, COLOR_STATUS_BAR);
-		int barX = sx + sw - 62;
+		graphics.text(this.font, LocalTime.now().format(CLOCK_FORMAT), sx + 12, sy + 9, COLOR_STATUS_BAR);
+		int batteryX = sx + sw - 24;
+		int barX = batteryX - 15;
 		int barBottom = sy + 17;
 		for (int i = 0; i < 4; i++) {
 			int barHeight = 3 + i * 2;
-			graphics.fill(barX + i * 4, barBottom - barHeight, barX + i * 4 + 2, barBottom, COLOR_STATUS_BAR);
+			graphics.fill(barX + i * 3, barBottom - barHeight, barX + i * 3 + 2, barBottom, COLOR_STATUS_BAR);
 		}
-		int batteryX = sx + sw - 30;
 		int batteryY = sy + 9;
 		fillRounded(graphics, batteryX, batteryY, 17, 9, 2, COLOR_STATUS_BAR);
 		fillRounded(graphics, batteryX + 2, batteryY + 2, 13, 5, 1, COLOR_WALLPAPER);
 		fillRounded(graphics, batteryX + 4, batteryY + 4, 10, 2, 1, COLOR_GOOD);
 		graphics.fill(batteryX + 18, batteryY + 3, batteryX + 20, batteryY + 6, COLOR_STATUS_BAR);
-		fillRounded(graphics, this.width / 2 - 33, sy + 5, 66, 15, 7, COLOR_BEZEL);
+		if (width >= 118) {
+			fillRounded(graphics, this.width / 2 - 6, sy + 5, 12, 7, 3, COLOR_BEZEL);
+		}
 	}
 
 	private void drawHomeScreen(GuiGraphicsExtractor graphics) {
 		int py = panelY();
-		int iconSize = 58;
+		int iconSize = homeIconSize();
 		int iconY = homeIconY();
 		int musicX = homeIconX(0);
 		int catX = homeIconX(1);
+		float scale = iconSize / 58.0F;
 
 		// 盖住 Button 的默认背景，重画成手机 App 图标
 		graphics.fill(musicX, iconY, musicX + iconSize, iconY + iconSize, COLOR_WALLPAPER);
 		graphics.fill(catX, iconY, catX + iconSize, iconY + iconSize, COLOR_WALLPAPER);
 
-		fillRounded(graphics, musicX, iconY, iconSize, iconSize, 14, 0xFFE39B3A);
-		fillRounded(graphics, musicX + 3, iconY + 3, iconSize - 6, 12, 6, 0x33FFFFFF);
+		int corner = Math.max(7, Math.round(14 * scale));
+		int inset = Math.max(1, Math.round(3 * scale));
+		int shineHeight = Math.max(4, Math.round(12 * scale));
+		fillRounded(graphics, musicX, iconY, iconSize, iconSize, corner, 0xFFE39B3A);
+		fillRounded(graphics, musicX + inset, iconY + inset, iconSize - inset * 2, shineHeight,
+			Math.max(2, shineHeight / 2), 0x33FFFFFF);
 
 		// 音乐 App 图标：白色双音符
 		int white = 0xFFFFFFFF;
-		graphics.fill(musicX + 16, iconY + 38, musicX + 24, iconY + 46, white);
-		graphics.fill(musicX + 34, iconY + 34, musicX + 42, iconY + 42, white);
-		graphics.fill(musicX + 21, iconY + 17, musicX + 24, iconY + 41, white);
-		graphics.fill(musicX + 39, iconY + 13, musicX + 42, iconY + 37, white);
-		graphics.fill(musicX + 21, iconY + 17, musicX + 42, iconY + 22, white);
-		graphics.fill(musicX + 21, iconY + 28, musicX + 42, iconY + 32, white);
+		graphics.fill(musicX + Math.round(16 * scale), iconY + Math.round(38 * scale),
+			musicX + Math.round(24 * scale), iconY + Math.round(46 * scale), white);
+		graphics.fill(musicX + Math.round(34 * scale), iconY + Math.round(34 * scale),
+			musicX + Math.round(42 * scale), iconY + Math.round(42 * scale), white);
+		graphics.fill(musicX + Math.round(21 * scale), iconY + Math.round(17 * scale),
+			musicX + Math.round(24 * scale), iconY + Math.round(41 * scale), white);
+		graphics.fill(musicX + Math.round(39 * scale), iconY + Math.round(13 * scale),
+			musicX + Math.round(42 * scale), iconY + Math.round(37 * scale), white);
+		graphics.fill(musicX + Math.round(21 * scale), iconY + Math.round(17 * scale),
+			musicX + Math.round(42 * scale), iconY + Math.round(22 * scale), white);
+		graphics.fill(musicX + Math.round(21 * scale), iconY + Math.round(28 * scale),
+			musicX + Math.round(42 * scale), iconY + Math.round(32 * scale), white);
 
-		fillRounded(graphics, catX, iconY, iconSize, iconSize, 14, 0xFF4D8DF7);
-		fillRounded(graphics, catX + 3, iconY + 3, iconSize - 6, 12, 6, 0x33FFFFFF);
+		fillRounded(graphics, catX, iconY, iconSize, iconSize, corner, 0xFF4D8DF7);
+		fillRounded(graphics, catX + inset, iconY + inset, iconSize - inset * 2, shineHeight,
+			Math.max(2, shineHeight / 2), 0x33FFFFFF);
 
 		// 自定义猫 App 图标：白色猫爪印
 		int cx = catX + iconSize / 2;
-		fillOval(graphics, cx, iconY + 38, 12, 9, white);
-		fillOval(graphics, cx - 15, iconY + 25, 5, 6, white);
-		fillOval(graphics, cx - 5, iconY + 19, 5, 6, white);
-		fillOval(graphics, cx + 5, iconY + 19, 5, 6, white);
-		fillOval(graphics, cx + 15, iconY + 25, 5, 6, white);
+		int toeRx = Math.max(1, Math.round(5 * scale));
+		int toeRy = Math.max(1, Math.round(6 * scale));
+		fillOval(graphics, cx, iconY + Math.round(38 * scale),
+			Math.max(1, Math.round(12 * scale)), Math.max(1, Math.round(9 * scale)), white);
+		fillOval(graphics, cx - Math.round(15 * scale), iconY + Math.round(25 * scale), toeRx, toeRy, white);
+		fillOval(graphics, cx - Math.round(5 * scale), iconY + Math.round(19 * scale), toeRx, toeRy, white);
+		fillOval(graphics, cx + Math.round(5 * scale), iconY + Math.round(19 * scale), toeRx, toeRy, white);
+		fillOval(graphics, cx + Math.round(15 * scale), iconY + Math.round(25 * scale), toeRx, toeRy, white);
 
-		if (compact()) {
-			graphics.centeredText(this.font, "老吴牌手机", this.width / 2, py + 30, COLOR_TITLE);
-		} else {
-			graphics.centeredText(this.font, "老吴牌手机", this.width / 2, py + 54, COLOR_TITLE);
-			graphics.centeredText(this.font, "LaoWu OS", this.width / 2, py + 69, COLOR_MUTED);
-		}
-		graphics.centeredText(this.font, "老吴音频", musicX + iconSize / 2, iconY + iconSize + 9, COLOR_TEXT);
-		graphics.centeredText(this.font, "自定义猫", catX + iconSize / 2, iconY + iconSize + 9, COLOR_TEXT);
+		graphics.centeredText(this.font, "老吴牌手机", this.width / 2, py + 29, COLOR_TITLE);
+		graphics.centeredText(this.font, "LaoWu OS", this.width / 2, py + 41, COLOR_MUTED);
+		graphics.centeredText(this.font, "老吴音频", musicX + iconSize / 2, iconY + iconSize + 6, COLOR_TEXT);
+		graphics.centeredText(this.font, "自定义猫", catX + iconSize / 2, iconY + iconSize + 6, COLOR_TEXT);
 
 		// 桌面分页圆点
-		int dotsY = py + (compact() ? 150 : 252);
+		int dotsY = py + phoneH() - 72;
 		for (int i = 0; i < 3; i++) {
 			fillOval(graphics, this.width / 2 - 12 + i * 12, dotsY, i == 0 ? 3 : 2, i == 0 ? 3 : 2,
 				i == 0 ? COLOR_TEXT : 0x66FFFFFF);
 		}
-		graphics.centeredText(this.font, "点击图标打开应用", this.width / 2, py + (compact() ? 176 : 286), COLOR_MUTED);
+		graphics.centeredText(this.font, "点击图标打开应用", this.width / 2, py + phoneH() - 56, COLOR_MUTED);
 	}
 
 	private void drawMusicApp(GuiGraphicsExtractor graphics) {
 		int py = panelY();
 		int x0 = contentX();
 		int w = contentW();
-		boolean compact = compact();
+		boolean playing = PhoneClientNetworking.isPhoneAudioPlaying();
+		int playingIndex = PhoneClientNetworking.getPlayingSongIndex();
+		int displayIndex = playing && playingIndex >= 0 && playingIndex < SONG_IDS.length
+			? playingIndex
+			: this.songIndex;
 
 		graphics.text(this.font, "老吴音频", appTitleX(), appTitleY(), COLOR_TITLE);
-		if (!compact) {
-			graphics.text(this.font, "MUSIC", panelX() + phoneW() - 58, appTitleY(), COLOR_MUTED);
-		}
 
-		// 正在播放卡片 + 跳动的均衡器
-		int cardY = py + (compact ? 50 : 66);
-		int cardH = compact ? 72 : 122;
-		int cardRadius = compact ? 12 : 16;
+		// 正在播放卡片：只有真正播放时才跳动并高亮。
+		int cardY = py + 50;
+		int cardH = 64;
+		int cardRadius = 12;
 		fillRounded(graphics, x0, cardY, w, cardH, cardRadius, COLOR_CARD);
 		fillRounded(graphics, x0 + 2, cardY + 2, w - 4, cardH - 4, Math.max(1, cardRadius - 2), COLOR_CARD);
-		if (!compact) {
-			graphics.fill(x0 + 16, cardY + 12, x0 + w - 16, cardY + 13, COLOR_CARD_EDGE);
-			graphics.text(this.font, "NOW PLAYING", x0 + 18, cardY + 17, COLOR_MUTED);
-		} else {
-			graphics.text(this.font, "NOW PLAYING", x0 + 12, cardY + 6, COLOR_MUTED);
-		}
+		graphics.text(this.font, playing ? "正在播放音频" : "NOW PLAYING", x0 + 10, cardY + 5,
+			playing ? COLOR_ACCENT : COLOR_MUTED);
 
 		int[] fullHeights = {14, 26, 40, 22, 34, 48, 24, 38, 16};
-		int barWidth = compact ? 6 : 8;
-		int gap = compact ? 4 : 5;
+		boolean roomy = w >= 90;
+		int barWidth = roomy ? 6 : 4;
+		int gap = roomy ? 4 : 3;
 		int total = fullHeights.length * barWidth + (fullHeights.length - 1) * gap;
 		int startX = this.width / 2 - total / 2;
-		int bottom = cardY + cardH - (compact ? 8 : 18);
-		int pulse = (int) ((System.currentTimeMillis() / 130L) % 3);
+		int bottom = cardY + cardH - 8;
+		int pulse = playing ? (int) ((System.currentTimeMillis() / 130L) % 3) : 0;
 		for (int i = 0; i < fullHeights.length; i++) {
-			int height = compact ? Math.max(8, fullHeights[i] * 55 / 100) : fullHeights[i];
-			height += ((i + pulse) % 3) * (compact ? 2 : 3);
+			int height = Math.max(8, fullHeights[i] * 55 / 100);
+			if (playing) {
+				height += ((i + pulse) % 3) * 2;
+			}
 			int barY = bottom - height;
-			int color = i % 2 == 0 ? COLOR_GOOD : COLOR_ACCENT;
+			int color = playing ? (i % 2 == 0 ? COLOR_GOOD : COLOR_ACCENT) : COLOR_CARD_EDGE;
 			fillRounded(graphics, startX + i * (barWidth + gap), barY, barWidth, height, 3, color);
 		}
 
-		graphics.centeredText(this.font, "老吴音频  " + (this.songIndex + 1) + " / " + SONG_IDS.length,
-			this.width / 2, py + (compact ? 130 : 197), COLOR_TEXT);
-		graphics.centeredText(this.font, SONG_IDS[this.songIndex], this.width / 2,
-			py + (compact ? 143 : 213), COLOR_ACCENT);
-		graphics.centeredText(this.font, fit(this.musicStatus, w - 4), this.width / 2,
-			py + (compact ? 184 : 263), COLOR_MUTED);
+		graphics.centeredText(this.font, "老吴音频 " + (displayIndex + 1) + " / " + SONG_IDS.length,
+			this.width / 2, py + 118, COLOR_TEXT);
+		graphics.centeredText(this.font, SONG_IDS[displayIndex], this.width / 2, py + 131, COLOR_ACCENT);
+		String message = playing ? "正在播放音频" : "点击播放即拱火";
+		graphics.centeredText(this.font, fit(message, w - 4), this.width / 2, py + 146,
+			playing ? COLOR_GOOD : COLOR_MUTED);
 
-		if (compact) {
-			String[] lines = {
-				"播放即拱火：≥2只空闲猫选最近两只对峙后开战",
-				"仅1只已驯服/绝世好猫可单独对峙5秒后恢复"
-			};
-			int hintY = py + 195;
-			for (int i = 0; i < lines.length; i++) {
-				graphics.text(this.font, fit(lines[i], w), x0, hintY + i * 10, COLOR_TEXT);
-			}
-			return;
-		}
-
-		String[] lines = {
-			"播放即拱火",
-			"16 格内空闲、未配对的猫才能听见",
-			"≥2 只：最近的两只对峙 5 秒后开战",
-			"仅 1 只：须为已驯服或绝世好猫，",
-			"单独对峙 5 秒后恢复普通",
-			"两只已驯服的猫默认是朋友，不会互斗",
-			"手机声音能让朋友临时反目"
-		};
-		int hintY = py + 284;
-		for (int i = 0; i < lines.length; i++) {
-			int color = i == 0 ? COLOR_MUTED : COLOR_TEXT;
-			graphics.text(this.font, lines[i], x0, hintY + i * 12, color);
+		int hintY = Math.max(py + 183, py + phoneH() - 70);
+		graphics.text(this.font, fit("播放即拱火", w), x0, hintY, COLOR_MUTED);
+		graphics.text(this.font, fit("16格内空闲猫", w), x0, hintY + 10, COLOR_TEXT);
+		graphics.text(this.font, fit("≥2只最近两只对峙", w), x0, hintY + 20, COLOR_TEXT);
+		if (w >= 88) {
+			graphics.text(this.font, fit("单只须驯服/绝世好猫", w), x0, hintY + 30, COLOR_TEXT);
 		}
 	}
 
@@ -711,57 +738,37 @@ public class LaowuPhoneScreen extends Screen {
 		int py = panelY();
 		int x0 = contentX();
 		int w = contentW();
-		boolean compact = compact();
 
 		graphics.text(this.font, "自定义猫", appTitleX(), appTitleY(), COLOR_TITLE);
 
 		boolean hasCat = !this.cats.isEmpty();
-		if (compact) {
-			String text;
-			if (hasCat) {
-				PhoneNetworking.CatEntry cat = this.cats.get(this.selectedCatIndex);
-				text = (this.selectedCatIndex + 1) + "/" + this.cats.size() + "  "
-					+ cat.displayName() + " · " + cat.distance() + "格";
-			} else {
-				text = "-/-  附近没有可管理的猫";
-			}
-			graphics.centeredText(this.font, fit(text, w - 56), this.width / 2,
-				catSelectorY() + 5, hasCat ? COLOR_TITLE : COLOR_MUTED);
-		} else {
-			graphics.centeredText(this.font, hasCat ? (this.selectedCatIndex + 1) + " / " + this.cats.size() : "- / -",
-				this.width / 2, py + 68, COLOR_TEXT);
-			if (hasCat) {
-				PhoneNetworking.CatEntry cat = this.cats.get(this.selectedCatIndex);
-				String line = cat.displayName() + "  ·  " + cat.distance() + "格";
-				graphics.centeredText(this.font, fit(line, w - 60), this.width / 2, py + 88, COLOR_TITLE);
-			} else {
-				graphics.centeredText(this.font, "附近没有可管理的猫", this.width / 2, py + 88, COLOR_MUTED);
-			}
-		}
+		graphics.centeredText(this.font, hasCat ? (this.selectedCatIndex + 1) + " / " + this.cats.size() : "- / -",
+			this.width / 2, catSelectorY() + 4, hasCat ? COLOR_TEXT : COLOR_MUTED);
 
-		graphics.text(this.font, "名字（留空 = 默认名）", x0, catNameLabelY(), COLOR_MUTED);
-		graphics.text(this.font, "等级 (1-100)", x0, catStatsLabelY(), COLOR_MUTED);
-		graphics.text(this.font, "好猫值 (0-100)", x0 + (compact ? 72 : 96), catStatsLabelY(), COLOR_MUTED);
+		String text;
+		if (hasCat) {
+			PhoneNetworking.CatEntry cat = this.cats.get(this.selectedCatIndex);
+			text = cat.displayName() + " · " + cat.distance() + "格";
+		} else {
+			text = "附近没有可管理的猫";
+		}
+		graphics.centeredText(this.font, fit(text, w), this.width / 2, catInfoY(),
+			hasCat ? COLOR_TITLE : COLOR_MUTED);
+
+		graphics.text(this.font, fit("名字(空=默认名)", w), x0, catNameLabelY(), COLOR_MUTED);
+		graphics.text(this.font, "等级", x0, catStatsLabelY(), COLOR_MUTED);
+		graphics.text(this.font, "好猫值", catGoodX(), catStatsLabelY(), COLOR_MUTED);
 
 		graphics.centeredText(this.font, fit(this.status, w), this.width / 2, catStatusY(), this.statusColor);
-
-		String[] lines = {
-			"名字留空并保存：恢复默认名",
-			"驯服：点击切换；主人为空时会设为当前玩家",
-			"所属玩家：在 无 → 在线玩家 之间轮换",
-			"所有修改由服务端校验并保存"
-		};
-		int hintY = compact ? (phoneH() >= 292 ? py + 216 : -1) : py + 286;
-		if (hintY >= 0) {
-			for (int i = 0; i < lines.length; i++) {
-				graphics.text(this.font, fit(lines[i], w), x0, hintY + i * 12, COLOR_MUTED);
-			}
+		if (phoneH() >= 250) {
+			graphics.centeredText(this.font, fit("名字留空=恢复默认名", w), this.width / 2,
+				py + phoneH() - 52, COLOR_MUTED);
 		}
 	}
 
 	private void drawHomeIndicator(GuiGraphicsExtractor graphics) {
 		int py = panelY();
-		fillRounded(graphics, this.width / 2 - 44, py + phoneH() - 16, 88, 4, 2, 0xAAFFFFFF);
+		fillRounded(graphics, this.width / 2 - 44, py + phoneH() - 12, 88, 3, 2, 0xAAFFFFFF);
 	}
 
 	private String fit(String text, int maxWidth) {

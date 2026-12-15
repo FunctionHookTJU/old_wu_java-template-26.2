@@ -27,6 +27,7 @@ import functionhook.oldwu.client.particle.MaomaoParticle;
 import functionhook.oldwu.client.particle.RecoveryParticle;
 import functionhook.oldwu.client.render.PaperRollRenderer;
 import functionhook.oldwu.client.render.CatInfoHud;
+import functionhook.oldwu.client.render.PhonePlaybackHud;
 import functionhook.oldwu.client.render.WolfFeedHud;
 import functionhook.oldwu.entity.ModEntityTypes;
 import functionhook.oldwu.item.ModItems;
@@ -61,6 +62,8 @@ public class Old_Wu_javaClient implements ClientModInitializer {
 
 		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Old_Wu_java.id("wolf_feed_progress"), WolfFeedHud::extract);
 		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Old_Wu_java.id("cat_info"), CatInfoHud::extract);
+		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Old_Wu_java.id("phone_playback"),
+			PhonePlaybackHud::extract);
 
 		PhoneClientNetworking.init();
 		UseItemCallback.EVENT.register((player, level, hand) -> {
