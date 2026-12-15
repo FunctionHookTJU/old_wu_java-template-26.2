@@ -25,6 +25,7 @@ import functionhook.oldwu.effect.ModEffects;
 import functionhook.oldwu.entity.ModEntityTypes;
 import functionhook.oldwu.item.GounaiDrinkTracker;
 import functionhook.oldwu.item.ModItems;
+import functionhook.oldwu.network.PhoneNetworking;
 import functionhook.oldwu.particle.ModParticles;
 import functionhook.oldwu.sound.ModSounds;
 
@@ -49,6 +50,7 @@ public class Old_Wu_java implements ModInitializer {
 		ModItems.initialize();
 		ModAttributes.initialize();
 		ModEffects.initialize();
+		PhoneNetworking.init();
 		GounaiDrinkTracker.initialize();
 		MaodieObservationTracker.initialize();
 		registerEntityCleanup();
