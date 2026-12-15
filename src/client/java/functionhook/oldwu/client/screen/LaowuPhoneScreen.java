@@ -69,6 +69,15 @@ public class LaowuPhoneScreen extends Screen {
 		super(Component.literal("老吴牌手机"));
 	}
 
+	/**
+	 * 手机界面要和服务器实时收发快照/修改请求；单人游戏里若默认暂停集成服务端，
+	 * 数据包不会被及时处理，所以这里和容器界面一样不暂停游戏。
+	 */
+	@Override
+	public boolean isPauseScreen() {
+		return false;
+	}
+
 	@Override
 	protected void init() {
 		super.init();
