@@ -14,13 +14,12 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.feline.Cat;
 
 import functionhook.oldwu.Old_Wu_java;
+import functionhook.oldwu.audio.PhoneAudioPlayback;
 import functionhook.oldwu.cat.CatLeveling;
 import functionhook.oldwu.cat.CatMatingLogic;
 import functionhook.oldwu.cat.GoodCatLogic;
@@ -48,6 +47,7 @@ public final class PhoneNetworking {
 		PayloadTypeRegistry.serverboundPlay().register(RequestPayload.TYPE, RequestPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(EditCatPayload.TYPE, EditCatPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(SnapshotPayload.TYPE, SnapshotPayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(PlaybackPayload.TYPE, PlaybackPayload.CODEC);
 
 		ServerPlayNetworking.registerGlobalReceiver(SongPayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
@@ -88,6 +88,26 @@ public final class PhoneNetworking {
 			(buf, payload) -> {
 			},
 			buf -> new RequestPayload()
+		);
+
+		@Override
+		public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
+			return TYPE;
+		}
+	}
+
+	/**
+	 * 服务端通知客户端手机音频的播放状态。{@code playing=false} 时 {@code soundIndex} 为 -1。
+	 */
+	public record PlaybackPayload(boolean playing, int soundIndex) implements CustomPacketPayload {
+		public static final CustomPacketPayload.Type<PlaybackPayload> TYPE =
+			new CustomPacketPayload.Type<>(Old_Wu_java.id("phone_playback"));
+		public static final StreamCodec<RegistryFriendlyByteBuf, PlaybackPayload> CODEC = StreamCodec.of(
+			(buf, payload) -> {
+				buf.writeBoolean(payload.playing());
+				buf.writeVarInt(payload.soundIndex());
+			},
+			buf -> new PlaybackPayload(buf.readBoolean(), buf.readVarInt())
 		);
 
 		@Override
@@ -213,17 +233,26 @@ public final class PhoneNetworking {
 			return;
 		}
 
-		SoundEvent sound = ModSounds.LAOWU_SERIES[soundIndex];
-		level.playSound(null, player, sound, SoundSource.PLAYERS, 1.0F, 1.0F);
+		if (!PhoneAudioPlayback.start(player, level, soundIndex)) {
+			player.sendOverlayMessage(Component.literal("正在播放音频，请等待当前音频播放结束。"));
+			return;
+		}
 
 		int affected = CatMatingLogic.provokeByPhone(level, player);
+		String result;
 		if (affected == 2) {
-			player.sendOverlayMessage(Component.literal("拱火成功：两只猫开始对峙！"));
+			result = "拱火成功：两只猫开始对峙！";
 		} else if (affected == 1) {
-			player.sendOverlayMessage(Component.literal("拱火成功：它单独进入了对峙。"));
+			result = "拱火成功：它单独进入了对峙。";
 		} else {
-			player.sendOverlayMessage(Component.literal("附近没有能被拱火的猫。"));
+			result = "附近没有能被拱火的猫。";
 		}
+		String songLabel = "老吴音频 " + (soundIndex + 1) + " / " + ModSounds.LAOWU_PHONE_SERIES.length;
+		player.sendOverlayMessage(Component.literal("正在播放音频：" + songLabel + " · " + result));
+	}
+
+	public static void sendPlaybackState(ServerPlayer player, boolean playing, int soundIndex) {
+		ServerPlayNetworking.send(player, new PlaybackPayload(playing, soundIndex));
 	}
 
 	private static void sendSnapshot(ServerPlayer player) {
@@ -249,6 +278,7 @@ public final class PhoneNetworking {
 			players.add(new PlayerEntry(online.getUUID(), online.getName().getString()));
 		}
 		ServerPlayNetworking.send(player, new SnapshotPayload(List.copyOf(cats), List.copyOf(players)));
+		PhoneAudioPlayback.sendCurrentState(player);
 	}
 
 	private static CatEntry toCatEntry(MinecraftServer server, ServerPlayer viewer, Cat cat) {
