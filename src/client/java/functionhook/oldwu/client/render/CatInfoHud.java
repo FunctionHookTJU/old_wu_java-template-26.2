@@ -3,7 +3,6 @@ package functionhook.oldwu.client.render;
 import java.util.ArrayList;
 import java.util.List;
 
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
@@ -37,7 +36,7 @@ public final class CatInfoHud {
 	private CatInfoHud() {
 	}
 
-	public static void extract(GuiGraphicsExtractor graphics, DeltaTracker tickCounter) {
+	public static void extract(GuiGraphicsExtractor graphics) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null || mc.crosshairPickEntity == null) {
 			return;
@@ -47,7 +46,7 @@ public final class CatInfoHud {
 			return;
 		}
 
-		int value = Mth.clamp(GoodCatLogic.getGoodValue(cat), 0, GoodCatLogic.MAX_VALUE);
+		int value = Math.clamp(GoodCatLogic.getGoodValue(cat), 0, GoodCatLogic.MAX_VALUE);
 
 		int level = CatLeveling.getLevel(cat);
 		int exp = CatLeveling.getExp(cat);

@@ -33,7 +33,8 @@ public abstract class EffectCommandsMixin {
 	}
 
 	@Redirect(
-		method = "clearEffect",
+		// 26.4 起 clearEffect 把逐个 removeEffect 的循环移进了私有辅助方法 removeEffects。
+		method = "removeEffects(Ljava/lang/Iterable;Lnet/minecraft/world/entity/LivingEntity;)I",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;removeEffect(Lnet/minecraft/core/Holder;)Z")
 	)
 	private static boolean oldwu_clearSpecificWithEternalRemoval(LivingEntity entity, Holder<MobEffect> effect) {

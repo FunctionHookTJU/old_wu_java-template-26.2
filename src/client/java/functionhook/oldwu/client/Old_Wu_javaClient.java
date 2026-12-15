@@ -3,10 +3,11 @@ package functionhook.oldwu.client;
 import com.ibm.icu.text.Normalizer2;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
+import net.minecraft.client.renderer.entity.EntityRenderers;
 
 import functionhook.oldwu.Old_Wu_java;
 import functionhook.oldwu.client.model.AngryCatBabyModel;
@@ -48,7 +49,7 @@ public class Old_Wu_javaClient implements ClientModInitializer {
 		ModelLayerRegistry.registerModelLayer(HitGroundCatModel.LAYER_LOCATION, HitGroundCatModel::createBodyLayer);
 		ModelLayerRegistry.registerModelLayer(HitGroundCatBabyModel.LAYER_LOCATION, HitGroundCatBabyModel::createBodyLayer);
 
-		EntityRendererRegistry.register(ModEntityTypes.PAPER_ROLL, PaperRollRenderer::new);
+		EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, ModEntityTypes.PAPER_ROLL, PaperRollRenderer::new);
 
 		ParticleProviderRegistry.getInstance().register(ModParticles.RECOVERY, RecoveryParticle.Provider::new);
 		ParticleProviderRegistry.getInstance().register(ModParticles.MAOMAO, MaomaoParticle.Provider::new);

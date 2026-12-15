@@ -9,8 +9,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 
 /**
  * 方块注册。目前包含"镜子"方块（硬度 1、可空手挖掘）。
@@ -22,7 +22,7 @@ public final class ModBlocks {
 		BlockBehaviour.Properties.of()
 			.mapColor(net.minecraft.world.level.material.MapColor.COLOR_LIGHT_GRAY)
 			.strength(1.0F)
-			.sound(SoundType.GLASS)
+			.sound(BlockSoundSets.GLASS)
 			.noCollision()
 			.noOcclusion()
 	);

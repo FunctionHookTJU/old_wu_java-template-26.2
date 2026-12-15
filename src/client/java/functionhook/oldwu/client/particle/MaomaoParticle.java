@@ -6,7 +6,6 @@ import net.minecraft.client.particle.ParticleProvider;
 import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.core.particles.SimpleParticleType;
-import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 
 /**
@@ -37,7 +36,7 @@ public class MaomaoParticle extends SingleQuadParticle {
 	public void tick() {
 		super.tick();
 		this.setSpriteFromAge(this.sprites);
-		this.alpha = 0.9F * Mth.clamp(1.0F - (float) this.age / this.lifetime, 0.0F, 1.0F);
+		this.alpha = 0.9F * Math.clamp(1.0F - (float) this.age / this.lifetime, 0.0F, 1.0F);
 	}
 
 	public static class Provider implements ParticleProvider<SimpleParticleType> {

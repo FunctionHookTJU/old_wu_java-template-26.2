@@ -1,9 +1,7 @@
 package functionhook.oldwu.client.render;
 
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.animal.wolf.Wolf;
@@ -45,7 +43,7 @@ public final class WolfFeedHud {
 	private WolfFeedHud() {
 	}
 
-	public static void extract(GuiGraphicsExtractor graphics, DeltaTracker tickCounter) {
+	public static void extract(GuiGraphicsExtractor graphics) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null || mc.crosshairPickEntity == null) {
 			return;
@@ -59,8 +57,8 @@ public final class WolfFeedHud {
 		}
 
 		int feeds = readFeedCount(wolf);
-		float progress = Mth.clamp(feeds / (float) MAX_FEEDS, 0.0F, 1.0F);
-		int charge = Mth.clamp(readCharge(wolf), 0, MAX_CHARGE);
+		float progress = Math.clamp(feeds / (float) MAX_FEEDS, 0.0F, 1.0F);
+		int charge = Math.clamp(readCharge(wolf), 0, MAX_CHARGE);
 
 		int centerX = graphics.guiWidth() / 2;
 		int centerY = graphics.guiHeight() / 2;
