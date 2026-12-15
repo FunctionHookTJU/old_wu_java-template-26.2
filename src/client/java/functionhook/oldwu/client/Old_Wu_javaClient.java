@@ -2,6 +2,7 @@ package functionhook.oldwu.client;
 
 import com.ibm.icu.text.Normalizer2;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
@@ -27,8 +28,12 @@ import functionhook.oldwu.client.render.PaperRollRenderer;
 import functionhook.oldwu.client.render.CatInfoHud;
 import functionhook.oldwu.client.render.WolfFeedHud;
 import functionhook.oldwu.entity.ModEntityTypes;
+import functionhook.oldwu.item.ModItems;
 import functionhook.oldwu.particle.ModParticles;
 import functionhook.oldwu.client.model.GroomingCatModel;
+import functionhook.oldwu.client.screen.LaowuPhoneScreen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.InteractionResult;
 
 public class Old_Wu_javaClient implements ClientModInitializer {
 	@Override
@@ -55,5 +60,17 @@ public class Old_Wu_javaClient implements ClientModInitializer {
 
 		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Old_Wu_java.id("wolf_feed_progress"), WolfFeedHud::extract);
 		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Old_Wu_java.id("cat_info"), CatInfoHud::extract);
+
+		PhoneClientNetworking.init();
+		UseItemCallback.EVENT.register((player, level, hand) -> {
+			if (!player.getItemInHand(hand).is(ModItems.LAOWU_PHONE)) {
+				return InteractionResult.PASS;
+			}
+			if (level.isClientSide()) {
+				Minecraft.getInstance().setScreenAndShow(new LaowuPhoneScreen());
+				return InteractionResult.SUCCESS;
+			}
+			return InteractionResult.PASS;
+		});
 	}
 }
