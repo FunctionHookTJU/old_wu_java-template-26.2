@@ -3,6 +3,7 @@ package functionhook.oldwu.client.mixin;
 import net.minecraft.client.renderer.entity.CatRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.CatRenderState;
+import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.animal.feline.Cat;
 
@@ -77,7 +78,7 @@ import functionhook.oldwu.client.model.HitGroundCatBabyModel;
 		this.oldwuFlatModel = new FlatCatModel(context.bakeLayer(FlatCatModel.LAYER_LOCATION));
 		this.oldwuFlatBabyModel = new FlatCatBabyModel(context.bakeLayer(FlatCatBabyModel.LAYER_LOCATION));
 		this.oldwuGroomingModel = new GroomingCatModel(context.bakeLayer(GroomingCatModel.LAYER_LOCATION));
-		this.oldwuGroomingBabyModel = new GroomingCatBabyModel(context.bakeLayer(GroomingCatModel.LAYER_LOCATION));
+		this.oldwuGroomingBabyModel = new GroomingCatBabyModel(context.bakeLayer(ModelLayers.CAT_BABY));
 		this.oldwuHitGroundModel = new HitGroundCatModel(context.bakeLayer(HitGroundCatModel.LAYER_LOCATION));
 		this.oldwuHitGroundBabyModel = new HitGroundCatBabyModel(context.bakeLayer(HitGroundCatBabyModel.LAYER_LOCATION));
 	}
