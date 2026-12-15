@@ -1,5 +1,7 @@
 package functionhook.oldwu.client.screen;
 
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -14,21 +16,45 @@ import functionhook.oldwu.client.PhoneClientNetworking;
 import functionhook.oldwu.network.PhoneNetworking;
 
 /**
- * “老吴牌手机”界面：左侧选择老吴音频并播放（播放即拱火），右侧查看/编辑附近猫的属性。
+ * “老吴牌手机”界面。
  *
- * <p>界面只展示服务端发来的快照；所有实际修改都由服务端校验后执行并回发新快照。
+ * <p>打开后先进入手机桌面，桌面上有两个 App：
+ * <ul>
+ *   <li>老吴音频：选择 19 段老吴音频之一并播放（播放即拱火）；</li>
+ *   <li>自定义猫：查看和编辑附近的猫（名字、等级、好猫值、驯服状态、所属玩家）。</li>
+ * </ul>
+ * 界面只展示服务端发来的快照；所有实际修改都由服务端校验后执行并回发新快照。
  */
 public class LaowuPhoneScreen extends Screen {
-	private static final int PANEL_W = 352;
-	private static final int PANEL_H = 248;
-	private static final int COLOR_BORDER = 0xFF8AAE2A;
-	private static final int COLOR_PANEL = 0xF0121810;
-	private static final int COLOR_CARD = 0xFF1B2319;
+	private static final int PHONE_W = 292;
+	private static final int PHONE_H = 452;
+	private static final int CONTENT_X_OFFSET = 22;
+	private static final int CONTENT_W = 248;
+
+	private static final int COLOR_BEZEL = 0xFF05070A;
+	private static final int COLOR_BODY = 0xFF2A2F38;
+	private static final int COLOR_BODY_EDGE = 0xFF4A5260;
+	private static final int COLOR_WALLPAPER = 0xFF0E2233;
+	private static final int COLOR_CARD = 0xFF16374D;
+	private static final int COLOR_CARD_EDGE = 0xFF2A5573;
 	private static final int COLOR_TITLE = 0xFFD7F58C;
 	private static final int COLOR_TEXT = 0xFFE6EAD9;
-	private static final int COLOR_MUTED = 0xFF9AA58A;
+	private static final int COLOR_MUTED = 0xFF93A7A0;
+	private static final int COLOR_ACCENT = 0xFFFFD166;
 	private static final int COLOR_GOOD = 0xFF9BD770;
 	private static final int COLOR_BAD = 0xFFFF8E7A;
+	private static final int COLOR_STATUS_BAR = 0xFFEAF2F5;
+
+	private static final DateTimeFormatter CLOCK_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
+
+	/** 界面关闭再打开时记住上次选中的音频。 */
+	private static int rememberedSongIndex = 0;
+
+	private enum AppPage {
+		HOME,
+		MUSIC,
+		CAT
+	}
 
 	private static final String[] SONG_IDS = {
 		"laowu_1_1", "laowu_1_2", "laowu_1_3", "laowu_1_4", "laowu_1_5",
@@ -37,9 +63,7 @@ public class LaowuPhoneScreen extends Screen {
 		"laowu_3_1", "laowu_3_2", "laowu_3_3", "laowu_3_4", "laowu_3_5"
 	};
 
-	/** 界面关闭再打开时记住上次选中的音频。 */
-	private static int rememberedSongIndex = 0;
-
+	private AppPage page = AppPage.HOME;
 	private int songIndex = rememberedSongIndex;
 	private List<PhoneNetworking.CatEntry> cats = List.of();
 	private List<PhoneNetworking.PlayerEntry> players = List.of();
@@ -55,6 +79,7 @@ public class LaowuPhoneScreen extends Screen {
 
 	private String status = "正在读取附近的猫……";
 	private int statusColor = COLOR_MUTED;
+	private String musicStatus = "选择曲目后点击播放";
 
 	private EditBox nameBox;
 	private EditBox levelBox;
@@ -86,53 +111,129 @@ public class LaowuPhoneScreen extends Screen {
 			PhoneClientNetworking.requestSnapshot();
 		}
 
-		int px = (this.width - PANEL_W) / 2;
-		int py = (this.height - PANEL_H) / 2;
-		int leftX = px + 14;
-		int leftW = 152;
-		int rightX = px + 188;
-		int rightW = 150;
+		switch (this.page) {
+			case HOME -> buildHome();
+			case MUSIC -> buildMusicApp();
+			case CAT -> buildCatApp();
+		}
+		syncWidgetStates();
+	}
 
+	private void openPage(AppPage newPage) {
+		this.page = newPage;
+		if (newPage == AppPage.CAT) {
+			this.status = "正在读取附近的猫……";
+			this.statusColor = COLOR_MUTED;
+			PhoneClientNetworking.requestSnapshot();
+		} else if (newPage == AppPage.MUSIC) {
+			this.musicStatus = "选择曲目后点击播放";
+		}
+		resetAppWidgetReferences();
+		this.clearWidgets();
+		this.init();
+	}
+
+	private void resetAppWidgetReferences() {
+		this.nameBox = null;
+		this.levelBox = null;
+		this.goodBox = null;
+		this.tameButton = null;
+		this.ownerButton = null;
+		this.saveButton = null;
+		this.prevCatButton = null;
+		this.nextCatButton = null;
+	}
+
+	// ------------------------------------------------------------------
+	// 桌面
+	// ------------------------------------------------------------------
+
+	private void buildHome() {
+		int px = panelX();
+		int py = panelY();
+		int iconSize = 58;
+		int iconY = py + 104;
+		// 按钮只作为点击热区；外观由 extractRenderState 自己绘制成 App 图标。
+		this.addRenderableWidget(Button.builder(Component.empty(), button -> openPage(AppPage.MUSIC))
+			.bounds(px + 70, iconY, iconSize, iconSize).build());
+		this.addRenderableWidget(Button.builder(Component.empty(), button -> openPage(AppPage.CAT))
+			.bounds(px + 166, iconY, iconSize, iconSize).build());
+	}
+
+	// ------------------------------------------------------------------
+	// 老吴音频 App
+	// ------------------------------------------------------------------
+
+	private void buildMusicApp() {
+		int px = panelX();
+		int py = panelY();
+		int x0 = px + CONTENT_X_OFFSET;
+
+		this.addRenderableWidget(Button.builder(Component.literal("<"), button -> openPage(AppPage.HOME))
+			.bounds(px + 18, py + 32, 24, 18).build());
 		this.addRenderableWidget(Button.builder(Component.literal("<"), button -> changeSong(-1))
-			.bounds(leftX, py + 44, 26, 20).build());
-		this.addRenderableWidget(Button.builder(Component.literal(">"), button -> changeSong(1))
-			.bounds(leftX + leftW - 26, py + 44, 26, 20).build());
+			.bounds(x0, py + 232, 44, 24).build());
 		this.addRenderableWidget(Button.builder(Component.literal("播放并拱火"), button -> playSong())
-			.bounds(leftX, py + 83, leftW, 20).build());
-		this.addRenderableWidget(Button.builder(Component.literal("刷新猫列表"), button -> refreshCats())
-			.bounds(leftX, py + 196, leftW, 20).build());
+			.bounds(x0 + 52, py + 232, 140, 24).build());
+		this.addRenderableWidget(Button.builder(Component.literal(">"), button -> changeSong(1))
+			.bounds(x0 + 200, py + 232, 44, 24).build());
+	}
+
+	private void changeSong(int delta) {
+		this.songIndex = Math.floorMod(this.songIndex + delta, SONG_IDS.length);
+		rememberedSongIndex = this.songIndex;
+		this.musicStatus = "已选择 " + SONG_IDS[this.songIndex] + "，点击播放即拱火";
+	}
+
+	private void playSong() {
+		PhoneClientNetworking.playSong(this.songIndex);
+		this.musicStatus = "正在播放 " + SONG_IDS[this.songIndex] + "……";
+	}
+
+	// ------------------------------------------------------------------
+	// 自定义猫 App
+	// ------------------------------------------------------------------
+
+	private void buildCatApp() {
+		int px = panelX();
+		int py = panelY();
+		int x0 = px + CONTENT_X_OFFSET;
+		int w = CONTENT_W;
+
+		this.addRenderableWidget(Button.builder(Component.literal("<"), button -> openPage(AppPage.HOME))
+			.bounds(px + 18, py + 32, 24, 18).build());
+		this.addRenderableWidget(Button.builder(Component.literal("刷新"), button -> refreshCats())
+			.bounds(px + 228, py + 32, 48, 18).build());
 
 		this.prevCatButton = this.addRenderableWidget(Button.builder(Component.literal("<"), button -> changeCat(-1))
-			.bounds(rightX, py + 44, 24, 20).build());
+			.bounds(x0, py + 62, 24, 20).build());
 		this.nextCatButton = this.addRenderableWidget(Button.builder(Component.literal(">"), button -> changeCat(1))
-			.bounds(rightX + rightW - 24, py + 44, 24, 20).build());
+			.bounds(x0 + w - 24, py + 62, 24, 20).build());
 
-		this.nameBox = new EditBox(this.font, rightX, py + 95, rightW, 18, Component.literal("名字"));
+		this.nameBox = new EditBox(this.font, x0, py + 118, w, 18, Component.literal("名字"));
 		this.nameBox.setMaxLength(PhoneNetworking.MAX_NAME_LENGTH);
 		this.nameBox.setValue(this.editingName);
 		this.nameBox.setResponder(value -> this.editingName = value);
 		this.addRenderableWidget(this.nameBox);
 
-		this.levelBox = new EditBox(this.font, rightX, py + 128, 62, 18, Component.literal("等级"));
+		this.levelBox = new EditBox(this.font, x0, py + 155, 80, 18, Component.literal("等级"));
 		this.levelBox.setMaxLength(3);
 		this.levelBox.setValue(this.editingLevel);
 		this.levelBox.setResponder(value -> this.editingLevel = value);
 		this.addRenderableWidget(this.levelBox);
 
-		this.goodBox = new EditBox(this.font, rightX + 80, py + 128, rightW - 80, 18, Component.literal("好猫值"));
+		this.goodBox = new EditBox(this.font, x0 + 96, py + 155, w - 96, 18, Component.literal("好猫值"));
 		this.goodBox.setMaxLength(3);
 		this.goodBox.setValue(this.editingGood);
 		this.goodBox.setResponder(value -> this.editingGood = value);
 		this.addRenderableWidget(this.goodBox);
 
 		this.tameButton = this.addRenderableWidget(Button.builder(tameLabel(), button -> toggleTamed())
-			.bounds(rightX, py + 152, rightW, 20).build());
+			.bounds(x0, py + 182, w, 20).build());
 		this.ownerButton = this.addRenderableWidget(Button.builder(ownerLabel(), button -> cycleOwner())
-			.bounds(rightX, py + 175, rightW, 20).build());
+			.bounds(x0, py + 206, w, 20).build());
 		this.saveButton = this.addRenderableWidget(Button.builder(Component.literal("保存修改"), button -> saveCat())
-			.bounds(rightX, py + 198, rightW, 20).build());
-
-		syncWidgetStates();
+			.bounds(x0, py + 230, w, 20).build());
 	}
 
 	public void onSnapshot(PhoneNetworking.SnapshotPayload payload) {
@@ -224,17 +325,6 @@ public class LaowuPhoneScreen extends Screen {
 		return Component.literal("所属玩家：" + display);
 	}
 
-	private void changeSong(int delta) {
-		this.songIndex = Math.floorMod(this.songIndex + delta, SONG_IDS.length);
-		rememberedSongIndex = this.songIndex;
-	}
-
-	private void playSong() {
-		PhoneClientNetworking.playSong(this.songIndex);
-		this.status = "正在播放 " + SONG_IDS[this.songIndex] + "……";
-		this.statusColor = COLOR_GOOD;
-	}
-
 	private void refreshCats() {
 		PhoneClientNetworking.requestSnapshot();
 		this.status = "正在刷新猫列表……";
@@ -316,59 +406,207 @@ public class LaowuPhoneScreen extends Screen {
 		}
 	}
 
+	// ------------------------------------------------------------------
+	// 渲染
+	// ------------------------------------------------------------------
+
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		int px = (this.width - PANEL_W) / 2;
-		int py = (this.height - PANEL_H) / 2;
+		drawPhoneShell(graphics);
 
-		// 手机外壳 + 内屏
-		graphics.fill(px - 3, py - 3, px + PANEL_W + 3, py + PANEL_H + 3, COLOR_BORDER);
-		graphics.fill(px, py, px + PANEL_W, py + PANEL_H, COLOR_PANEL);
-		graphics.fill(px + 8, py + 26, px + 174, py + PANEL_H - 22, COLOR_CARD);
-		graphics.fill(px + 180, py + 26, px + PANEL_W - 8, py + PANEL_H - 22, COLOR_CARD);
-		graphics.fill(px + 176, py + 30, px + 178, py + PANEL_H - 28, COLOR_BORDER);
-
-		graphics.centeredText(this.font, this.title, this.width / 2, py + 9, COLOR_TITLE);
-		graphics.fill(px + 14, py + 24, px + PANEL_W - 14, py + 25, COLOR_BORDER);
-
-		int leftX = px + 14;
-		int rightX = px + 188;
-		int rightW = 150;
-
-		// 左列：音频素材选择
-		graphics.text(this.font, "音频素材", leftX, py + 31, COLOR_MUTED);
-		graphics.centeredText(this.font, "音频 " + (this.songIndex + 1) + "/" + SONG_IDS.length,
-			leftX + 76, py + 50, COLOR_TEXT);
-		graphics.text(this.font, SONG_IDS[this.songIndex], leftX + 4, py + 69, COLOR_TITLE);
-
-		graphics.text(this.font, "拱火规则", leftX + 2, py + 114, COLOR_MUTED);
-		graphics.text(this.font, "≥2 只空闲猫：最近的", leftX + 2, py + 126, COLOR_TEXT);
-		graphics.text(this.font, "两只对峙 5 秒后开战。", leftX + 2, py + 137, COLOR_TEXT);
-		graphics.text(this.font, "仅 1 只：须为已驯服", leftX + 2, py + 148, COLOR_TEXT);
-		graphics.text(this.font, "或绝世好猫，单独对峙", leftX + 2, py + 159, COLOR_TEXT);
-		graphics.text(this.font, "5 秒后回到普通。", leftX + 2, py + 170, COLOR_TEXT);
-
-		// 右列：自定义猫
-		boolean hasCat = !this.cats.isEmpty();
-		graphics.text(this.font, "自定义猫 " + this.cats.size() + " 只", rightX, py + 31, COLOR_MUTED);
-		graphics.centeredText(this.font, hasCat ? (this.selectedCatIndex + 1) + "/" + this.cats.size() : "-/-",
-			rightX + rightW / 2, py + 50, COLOR_TEXT);
-		if (hasCat) {
-			PhoneNetworking.CatEntry cat = this.cats.get(this.selectedCatIndex);
-			String line = cat.displayName() + "  " + cat.distance() + "格";
-			graphics.text(this.font, fit(line, rightW - 8), rightX + 4, py + 69, COLOR_TITLE);
+		if (this.page == AppPage.HOME) {
+			super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+			drawHomeScreen(graphics);
 		} else {
-			graphics.centeredText(this.font, "未找到附近的猫", rightX + rightW / 2, py + 69, COLOR_MUTED);
+			if (this.page == AppPage.MUSIC) {
+				drawMusicApp(graphics);
+			} else {
+				drawCatApp(graphics);
+			}
+			super.extractRenderState(graphics, mouseX, mouseY, partialTick);
 		}
 
-		graphics.text(this.font, "名字（留空 = 默认名）", rightX, py + 85, COLOR_MUTED);
-		graphics.text(this.font, "等级", rightX, py + 118, COLOR_MUTED);
-		graphics.text(this.font, "好猫值", rightX + 80, py + 118, COLOR_MUTED);
+		drawHomeIndicator(graphics);
+	}
 
-		graphics.centeredText(this.font, fit(this.status, PANEL_W - 28), this.width / 2,
-			py + PANEL_H - 17, this.statusColor);
+	private int panelX() {
+		return (this.width - PHONE_W) / 2;
+	}
 
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+	private int panelY() {
+		return (this.height - PHONE_H) / 2;
+	}
+
+	private void drawPhoneShell(GuiGraphicsExtractor graphics) {
+		int px = panelX();
+		int py = panelY();
+		int sx = px + 8;
+		int sy = py + 8;
+		int sw = PHONE_W - 16;
+		int sh = PHONE_H - 16;
+
+		// 外壳：深色描边 + 金属中框 + 圆角屏幕
+		fillRounded(graphics, px - 4, py - 4, PHONE_W + 8, PHONE_H + 8, 25, COLOR_BEZEL);
+		fillRounded(graphics, px, py, PHONE_W, PHONE_H, 22, COLOR_BODY);
+		fillRounded(graphics, px + 2, py + 2, PHONE_W - 4, PHONE_H - 4, 20, COLOR_BODY_EDGE);
+		fillRounded(graphics, sx, sy, sw, sh, 16, COLOR_WALLPAPER);
+
+		// 状态栏：左侧系统时间，中间灵动岛，右侧信号与电量
+		graphics.text(this.font, LocalTime.now().format(CLOCK_FORMAT), sx + 16, sy + 9, COLOR_STATUS_BAR);
+		int barX = sx + sw - 62;
+		int barBottom = sy + 17;
+		for (int i = 0; i < 4; i++) {
+			int barHeight = 3 + i * 2;
+			graphics.fill(barX + i * 4, barBottom - barHeight, barX + i * 4 + 2, barBottom, COLOR_STATUS_BAR);
+		}
+		int batteryX = sx + sw - 30;
+		int batteryY = sy + 9;
+		fillRounded(graphics, batteryX, batteryY, 17, 9, 2, COLOR_STATUS_BAR);
+		fillRounded(graphics, batteryX + 2, batteryY + 2, 13, 5, 1, COLOR_WALLPAPER);
+		fillRounded(graphics, batteryX + 4, batteryY + 4, 10, 2, 1, COLOR_GOOD);
+		graphics.fill(batteryX + 18, batteryY + 3, batteryX + 20, batteryY + 6, COLOR_STATUS_BAR);
+		fillRounded(graphics, this.width / 2 - 33, sy + 5, 66, 15, 7, COLOR_BEZEL);
+	}
+
+	private void drawHomeScreen(GuiGraphicsExtractor graphics) {
+		int px = panelX();
+		int py = panelY();
+		int iconSize = 58;
+		int iconY = py + 104;
+		int musicX = px + 70;
+		int catX = px + 166;
+
+		// 盖住 Button 的默认背景，重画成手机 App 图标
+		graphics.fill(musicX, iconY, musicX + iconSize, iconY + iconSize, COLOR_WALLPAPER);
+		graphics.fill(catX, iconY, catX + iconSize, iconY + iconSize, COLOR_WALLPAPER);
+
+		fillRounded(graphics, musicX, iconY, iconSize, iconSize, 14, 0xFFE39B3A);
+		fillRounded(graphics, musicX + 3, iconY + 3, iconSize - 6, 12, 6, 0x33FFFFFF);
+
+		// 音乐 App 图标：白色双音符
+		int white = 0xFFFFFFFF;
+		graphics.fill(musicX + 16, iconY + 38, musicX + 24, iconY + 46, white);
+		graphics.fill(musicX + 34, iconY + 34, musicX + 42, iconY + 42, white);
+		graphics.fill(musicX + 21, iconY + 17, musicX + 24, iconY + 41, white);
+		graphics.fill(musicX + 39, iconY + 13, musicX + 42, iconY + 37, white);
+		graphics.fill(musicX + 21, iconY + 17, musicX + 42, iconY + 22, white);
+		graphics.fill(musicX + 21, iconY + 28, musicX + 42, iconY + 32, white);
+
+		fillRounded(graphics, catX, iconY, iconSize, iconSize, 14, 0xFF4D8DF7);
+		fillRounded(graphics, catX + 3, iconY + 3, iconSize - 6, 12, 6, 0x33FFFFFF);
+
+		// 自定义猫 App 图标：白色猫爪印
+		int cx = catX + iconSize / 2;
+		fillOval(graphics, cx, iconY + 38, 12, 9, white);
+		fillOval(graphics, cx - 15, iconY + 25, 5, 6, white);
+		fillOval(graphics, cx - 5, iconY + 19, 5, 6, white);
+		fillOval(graphics, cx + 5, iconY + 19, 5, 6, white);
+		fillOval(graphics, cx + 15, iconY + 25, 5, 6, white);
+
+		graphics.centeredText(this.font, "老吴牌手机", this.width / 2, py + 54, COLOR_TITLE);
+		graphics.centeredText(this.font, "LaoWu OS", this.width / 2, py + 69, COLOR_MUTED);
+		graphics.centeredText(this.font, "老吴音频", musicX + iconSize / 2, iconY + iconSize + 9, COLOR_TEXT);
+		graphics.centeredText(this.font, "自定义猫", catX + iconSize / 2, iconY + iconSize + 9, COLOR_TEXT);
+
+		// 桌面分页圆点
+		int dotsY = py + 252;
+		for (int i = 0; i < 3; i++) {
+			fillOval(graphics, this.width / 2 - 12 + i * 12, dotsY, i == 0 ? 3 : 2, i == 0 ? 3 : 2,
+				i == 0 ? COLOR_TEXT : 0x66FFFFFF);
+		}
+		graphics.centeredText(this.font, "点击图标打开应用", this.width / 2, py + 286, COLOR_MUTED);
+	}
+
+	private void drawMusicApp(GuiGraphicsExtractor graphics) {
+		int px = panelX();
+		int py = panelY();
+		int x0 = px + CONTENT_X_OFFSET;
+
+		graphics.text(this.font, "老吴音频", px + 46, py + 37, COLOR_TITLE);
+		graphics.text(this.font, "MUSIC", px + PHONE_W - 58, py + 37, COLOR_MUTED);
+
+		// 正在播放卡片 + 跳动的均衡器
+		int cardY = py + 66;
+		fillRounded(graphics, x0, cardY, CONTENT_W, 122, 16, COLOR_CARD);
+		fillRounded(graphics, x0 + 2, cardY + 2, CONTENT_W - 4, 118, 14, COLOR_CARD);
+		graphics.fill(x0 + 16, cardY + 12, x0 + CONTENT_W - 16, cardY + 13, COLOR_CARD_EDGE);
+		graphics.text(this.font, "NOW PLAYING", x0 + 18, cardY + 17, COLOR_MUTED);
+
+		int[] baseHeights = {14, 26, 40, 22, 34, 48, 24, 38, 16};
+		int barWidth = 8;
+		int gap = 5;
+		int total = baseHeights.length * barWidth + (baseHeights.length - 1) * gap;
+		int startX = this.width / 2 - total / 2;
+		int bottom = cardY + 104;
+		int pulse = (int) ((System.currentTimeMillis() / 130L) % 3);
+		for (int i = 0; i < baseHeights.length; i++) {
+			int height = baseHeights[i] + ((i + pulse) % 3) * 3;
+			int barY = bottom - height;
+			int color = i % 2 == 0 ? COLOR_GOOD : COLOR_ACCENT;
+			fillRounded(graphics, startX + i * (barWidth + gap), barY, barWidth, height, 3, color);
+		}
+
+		graphics.centeredText(this.font, "老吴音频  " + (this.songIndex + 1) + " / " + SONG_IDS.length,
+			this.width / 2, py + 197, COLOR_TEXT);
+		graphics.centeredText(this.font, SONG_IDS[this.songIndex], this.width / 2, py + 213, COLOR_ACCENT);
+		graphics.centeredText(this.font, fit(this.musicStatus, CONTENT_W - 4), this.width / 2, py + 263, COLOR_MUTED);
+
+		String[] lines = {
+			"播放即拱火",
+			"16 格内空闲、未配对的猫才能听见",
+			"≥2 只：最近的两只对峙 5 秒后开战",
+			"仅 1 只：须为已驯服或绝世好猫，",
+			"单独对峙 5 秒后恢复普通",
+			"两只已驯服的猫默认是朋友，不会互斗",
+			"手机声音能让朋友临时反目"
+		};
+		int hintY = py + 284;
+		for (int i = 0; i < lines.length; i++) {
+			int color = i == 0 ? COLOR_MUTED : COLOR_TEXT;
+			graphics.text(this.font, lines[i], x0, hintY + i * 12, color);
+		}
+	}
+
+	private void drawCatApp(GuiGraphicsExtractor graphics) {
+		int px = panelX();
+		int py = panelY();
+		int x0 = px + CONTENT_X_OFFSET;
+		int w = CONTENT_W;
+
+		graphics.text(this.font, "自定义猫", px + 46, py + 37, COLOR_TITLE);
+
+		boolean hasCat = !this.cats.isEmpty();
+		graphics.centeredText(this.font, hasCat ? (this.selectedCatIndex + 1) + " / " + this.cats.size() : "- / -",
+			this.width / 2, py + 68, COLOR_TEXT);
+		if (hasCat) {
+			PhoneNetworking.CatEntry cat = this.cats.get(this.selectedCatIndex);
+			String line = cat.displayName() + "  ·  " + cat.distance() + "格";
+			graphics.centeredText(this.font, fit(line, CONTENT_W - 60), this.width / 2, py + 88, COLOR_TITLE);
+		} else {
+			graphics.centeredText(this.font, "附近没有可管理的猫", this.width / 2, py + 88, COLOR_MUTED);
+		}
+
+		graphics.text(this.font, "名字（留空 = 默认名）", x0, py + 106, COLOR_MUTED);
+		graphics.text(this.font, "等级 (1-100)", x0, py + 143, COLOR_MUTED);
+		graphics.text(this.font, "好猫值 (0-100)", x0 + 96, py + 143, COLOR_MUTED);
+
+		graphics.centeredText(this.font, fit(this.status, w), this.width / 2, py + 262, this.statusColor);
+
+		String[] lines = {
+			"名字留空并保存：恢复默认名",
+			"驯服：点击切换；主人为空时会设为当前玩家",
+			"所属玩家：在 无 → 在线玩家 之间轮换",
+			"所有修改由服务端校验并保存"
+		};
+		int hintY = py + 286;
+		for (int i = 0; i < lines.length; i++) {
+			graphics.text(this.font, lines[i], x0, hintY + i * 12, COLOR_MUTED);
+		}
+	}
+
+	private void drawHomeIndicator(GuiGraphicsExtractor graphics) {
+		int py = panelY();
+		fillRounded(graphics, this.width / 2 - 44, py + PHONE_H - 16, 88, 4, 2, 0xAAFFFFFF);
 	}
 
 	private String fit(String text, int maxWidth) {
@@ -381,6 +619,24 @@ public class LaowuPhoneScreen extends Screen {
 			end--;
 		}
 		return text.substring(0, end) + ellipsis;
+	}
+
+	private static void fillRounded(GuiGraphicsExtractor graphics, int x, int y, int w, int h, int radius, int color) {
+		int r = Math.min(radius, Math.min(w, h) / 2);
+		for (int i = 0; i < r; i++) {
+			int inset = r - i;
+			graphics.fill(x + inset, y + i, x + w - inset, y + i + 1, color);
+			graphics.fill(x + inset, y + h - 1 - i, x + w - inset, y + h - i, color);
+		}
+		graphics.fill(x, y + r, x + w, y + h - r, color);
+	}
+
+	private static void fillOval(GuiGraphicsExtractor graphics, int cx, int cy, int rx, int ry, int color) {
+		for (int dy = -ry; dy <= ry; dy++) {
+			double t = 1.0 - (double) (dy * dy) / (double) (ry * ry);
+			int half = (int) Math.round(rx * Math.sqrt(Math.max(0.0, t)));
+			graphics.fill(cx - half, cy + dy, cx + half + 1, cy + dy + 1, color);
+		}
 	}
 
 	private record OwnerOption(String id, String name) {
